@@ -1,0 +1,54 @@
+name: Blood Android - teste
+on:
+  workflow_dispatch:
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Baixar NBlood e SDL2
+        run: |
+          git clone --depth 1 https://github.com/NBlood/NBlood.git
+          git clone --depth 1 --branch release-2.30.11 https://github.com/libsdl-org/SDL.git
+
+      - name: Preparar compilador Android
+        run: |
+          BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for n in cc c++; do
+            real="$BIN/armv7a-linux-androideabi24-clang"
+            [ $n = c++ ] && real="$real++"
+            cat > "$n" <<FIM
+          #!/bin/bash
+          a=()
+          for x in "\$@"; do
+            case "\$x" in
+              -march=*|-mmmx|-msse*|-mno-ssse3|-mfpmath=*|-flto*) ;;
+              *) a+=("\$x") ;;
+            esac
+          done
+          exec "$real" "\${a[@]}" -fPIC -Wno-everything
+          FIM
+            chmod +x "$n"
+          done
+          printf '#!/bin/sh\ncase "$1" in --version) echo 2.30.11;; --cflags) echo -I%s/SDL/include;; *) echo -lSDL2;; esac\n' "$PWD" > sdl2-config
+          chmod +x sdl2-config
+
+      - name: Compilar (teste)
+        run: |
+          W="$PWD"
+          cd NBlood
+          make -k -j4 blood PLATFORM=LINUX NOASM=1 USE_OPENGL=0 POLYMER=0 \
+            HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
+            USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
+            CC="$W/cc" CXX="$W/c++" SDL2CONFIG="$W/sdl2-config" \
+            > "$W/log.txt" 2>&1 || true
+          {
+            echo '### Erros encontrados'
+            echo '```'
+            grep -E "error:|\*\*\*" "$W/log.txt" | head -60
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: log
+          path: log.txt
