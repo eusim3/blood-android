@@ -37,10 +37,10 @@ jobs:
         run: |
           W="$PWD"
           cd NBlood
-          make -k -j4 blood PLATFORM=LINUX NOASM=1 USE_OPENGL=0 POLYMER=0 \
+          make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
-            CC="$W/cc" CXX="$W/c++" SDL2CONFIG="$W/sdl2-config" \
+            CC="$W/cc" CXX="$W/c++" SDLCONFIG="$W/sdl2-config" \
             > "$W/log.txt" 2>&1 || true
           {
             echo '### Erros encontrados'
