@@ -1,4 +1,4 @@
-name: Blood Android - teste
+name: Blood Android - APK
 on:
   workflow_dispatch:
 jobs:
@@ -21,7 +21,7 @@ jobs:
           a=()
           for x in "\$@"; do
             case "\$x" in
-              -march=*|-mmmx|-msse*|-mno-ssse3|-mfpmath=*|-flto*) ;;
+              -march=*|-mmmx|-msse*|-mno-ssse3|-mfpmath=*|-flto*|-lrt|-pthread|-lpthread) ;;
               *) a+=("\$x") ;;
             esac
           done
@@ -33,7 +33,33 @@ jobs:
           chmod +x sdl2-config
           mkdir -p SDL/include/SDL2 && cp SDL/include/*.h SDL/include/SDL2/
 
-      - name: Compilar (teste)
+      - name: Compilar SDL2
+        run: |
+          cmake -S SDL -B sdlb -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=OFF
+          cmake --build sdlb -j4
+
+      - name: Ligar o jogo ao Android
+        run: |
+          cat > inicio.cpp <<'FIM'
+          #include <stdlib.h>
+          #include <unistd.h>
+          #include "SDL.h"
+          extern "C" int eduke32_android_main(int argc, char const *argv[]);
+          int ALSA_ClientID, ALSA_PortID;
+          extern "C" void AndroidDrawControls() {}
+          extern "C" __attribute__((weak)) void G_Shutdown(void) {}
+          extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
+          {
+              const char *dir = SDL_AndroidGetExternalStoragePath();
+              chdir(dir);
+              setenv("HOME", dir, 1);
+              return eduke32_android_main(argc, (char const **)argv);
+          }
+          FIM
+          ./ndk-clang++ -ISDL/include -c inicio.cpp -o inicio.o
+
+      - name: Compilar o Blood
         run: |
           W="$PWD"
           cd NBlood
@@ -41,19 +67,56 @@ jobs:
           sed -i 's/gltexinvalidatetype(INVALIDATE_ALL);/;/; s/app_main(argc, argv);/app_main(argc, (char const * const *)argv);/; s/PHYSFS_init(argv\[0\])/PHYSFS_init((char*)argv[0])/' source/build/src/sdlayer.cpp
           sed -i 's/engineSetupLogging(argc, argv);/engineSetupLogging(argc, (char**)argv);/' source/build/src/sdlayer.cpp
           sed -i 's/\*stdout = \*fp;/;/; s/\*stderr = \*fp;/;/' source/build/src/baselayer.cpp
+          sed -i '179s/#ifdef __linux__/#if 0/' source/audiolib/src/drivers.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
+            LDFLAGS="-shared -static-libstdc++ -L$W/sdlb $W/inicio.o -llog -Wl,--no-undefined" \
             CC="$W/ndk-clang" CXX="$W/ndk-clang++" SDLCONFIG="$W/sdl2-config" \
             > "$W/log.txt" 2>&1 || true
-          {
-            echo '### Erros encontrados'
-            echo '```'
-            grep -E "error:|\*\*\*" "$W/log.txt" | head -60
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -f nblood ]; then
+            { echo '### Erros'; echo '```'; grep -E "error:|undefined|\*\*\*" "$W/log.txt" | head -60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Montar o APK
+        run: |
+          P=SDL/android-project
+          L=$P/app/src/main/jniLibs/armeabi-v7a
+          mkdir -p $L
+          cp sdlb/libSDL2.so $L/
+          cp NBlood/nblood $L/libmain.so
+          sed -i 's/android:name="SDLActivity"/android:name="SDLActivity" android:screenOrientation="sensorLandscape"/' $P/app/src/main/AndroidManifest.xml
+          sed -i 's|<string name="app_name">[^<]*<|<string name="app_name">Blood<|' $P/app/src/main/res/values/strings.xml
+          cat > $P/app/build.gradle <<'FIM'
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'org.libsdl.app'
+              compileSdkVersion 34
+              defaultConfig {
+                  applicationId 'com.eusim.blood'
+                  minSdkVersion 24
+                  targetSdkVersion 34
+                  versionCode 1
+                  versionName '0.1'
+              }
+              lint { abortOnError false }
+          }
+          FIM
+          cd $P
+          JAVA_HOME="$JAVA_HOME_17_X64" bash ./gradlew assembleDebug
+          cd -
+          mkdir saida
+          cp $P/app/build/outputs/apk/debug/*.apk saida/blood.apk
+          cp NBlood/nblood.pk3 saida/
 
       - uses: actions/upload-artifact@v4
+        with:
+          name: blood-apk
+          path: saida
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
         with:
           name: log
           path: log.txt
