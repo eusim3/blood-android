@@ -31,6 +31,7 @@ jobs:
           done
           printf '#!/bin/sh\ncase "$1" in --version) echo 2.30.11;; --cflags) echo -I%s/SDL/include;; *) echo -lSDL2;; esac\n' "$PWD" > sdl2-config
           chmod +x sdl2-config
+          mkdir -p SDL/include/SDL2 && cp SDL/include/*.h SDL/include/SDL2/
 
       - name: Compilar (teste)
         run: |
