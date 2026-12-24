@@ -40,6 +40,7 @@ jobs:
           sed -i 's/__ANDROID__/BLOOD_DESLIGADO/g' source/blood/src/config.cpp source/mact/src/control.cpp source/audiolib/src/driver_sdl.cpp
           sed -i 's/gltexinvalidatetype(INVALIDATE_ALL);/;/; s/app_main(argc, argv);/app_main(argc, (char const * const *)argv);/; s/PHYSFS_init(argv\[0\])/PHYSFS_init((char*)argv[0])/' source/build/src/sdlayer.cpp
           sed -i 's/engineSetupLogging(argc, argv);/engineSetupLogging(argc, (char**)argv);/' source/build/src/sdlayer.cpp
+          sed -i 's/\*stdout = \*fp;/;/; s/\*stderr = \*fp;/;/' source/build/src/baselayer.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
