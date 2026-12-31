@@ -43,18 +43,57 @@ jobs:
         run: |
           cat > inicio.cpp <<'FIM'
           #include <stdlib.h>
+          #include <stdint.h>
           #include <unistd.h>
           #include "SDL.h"
           extern "C" int eduke32_android_main(int argc, char const *argv[]);
           int ALSA_ClientID, ALSA_PortID;
           extern "C" void AndroidDrawControls() {}
           extern "C" __attribute__((weak)) void G_Shutdown(void) {}
+          #include <stdio.h>
+          #include <signal.h>
+          #include <fcntl.h>
+          #include <dlfcn.h>
+          #include <unwind.h>
+          static int falha = -1;
+          static _Unwind_Reason_Code passo(struct _Unwind_Context *c, void *)
+          {
+              uintptr_t pc = _Unwind_GetIP(c);
+              Dl_info i;
+              char t[512];
+              if (pc && dladdr((void *)pc, &i))
+              {
+                  int n = snprintf(t, sizeof(t), "%s +0x%lx %s\n", i.dli_fname,
+                                   (unsigned long)(pc - (uintptr_t)i.dli_fbase), i.dli_sname ? i.dli_sname : "?");
+                  write(falha, t, n < (int)sizeof(t) ? n : (int)sizeof(t) - 1);
+              }
+              return _URC_NO_REASON;
+          }
+          static void caiu(int sig)
+          {
+              char t[32];
+              write(falha, t, snprintf(t, sizeof(t), "SINAL %d\n", sig));
+              _Unwind_Backtrace(passo, 0);
+              _exit(1);
+          }
+          static int g_argc;
+          static char **g_argv;
+          static int jogo(void *) { return eduke32_android_main(g_argc, (char const **)g_argv); }
           extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
           {
               const char *dir = SDL_AndroidGetExternalStoragePath();
               chdir(dir);
               setenv("HOME", dir, 1);
-              return eduke32_android_main(argc, (char const **)argv);
+              falha = open("crash.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+              freopen("saida.txt", "w", stderr);
+              setvbuf(stderr, 0, _IONBF, 0);
+              signal(SIGSEGV, caiu); signal(SIGABRT, caiu); signal(SIGBUS, caiu);
+              signal(SIGFPE, caiu); signal(SIGILL, caiu);
+              g_argc = argc; g_argv = argv;
+              int r = 0;
+              SDL_Thread *th = SDL_CreateThreadWithStackSize(jogo, "blood", 16 * 1024 * 1024, 0);
+              SDL_WaitThread(th, &r);
+              return r;
           }
           FIM
           ./ndk-clang++ -ISDL/include -c inicio.cpp -o inicio.o
