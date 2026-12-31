@@ -71,7 +71,7 @@ jobs:
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
-            LDFLAGS="-shared -static-libstdc++ -L$W/sdlb $W/inicio.o -llog -Wl,--no-undefined" \
+            LDFLAGS="-shared -static-libstdc++ -L$W/sdlb $W/inicio.o -llog -landroid -lGLESv3 -lGLESv1_CM -lEGL -lz -Wl,--no-undefined" \
             CC="$W/ndk-clang" CXX="$W/ndk-clang++" SDLCONFIG="$W/sdl2-config" \
             > "$W/log.txt" 2>&1 || true
           if [ ! -f nblood ]; then
