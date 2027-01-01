@@ -97,6 +97,7 @@ jobs:
           extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
           {
               SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+              SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
               SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
               const char *dir = SDL_AndroidGetExternalStoragePath();
               chdir(dir);
@@ -144,6 +145,7 @@ jobs:
           sed -i 's/softsurface_blitBuffer((uint32_t\*) sdl_surface->pixels, sdl_surface->format->BitsPerPixel);/{ static SDL_Surface *t; vec2_t r = softsurface_getDestinationBufferResolution(); if (!t || t->w != r.x || t->h != r.y) { SDL_FreeSurface(t); t = SDL_CreateRGBSurfaceWithFormat(0, r.x, r.y, sdl_surface->format->BitsPerPixel, sdl_surface->format->format); } softsurface_blitBuffer((uint32_t*) t->pixels, t->format->BitsPerPixel); SDL_BlitScaled(t, 0, sdl_surface, 0); toque_desenha(sdl_surface); }/' source/build/src/sdlayer.cpp
           sed -i 's/SDL_WINDOW_RESIZABLE | borderless);/SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN | borderless);/' source/build/src/sdlayer.cpp
           sed -i 's/^static SDL_Surface \*sdl_surface.*/&\nextern "C" void toque_desenha(SDL_Surface *);/' source/build/src/sdlayer.cpp
+          sed -i 's/if (videoCheckMode(x, y, c, fs, 0) < 0)/if (c == 8) { *x = 640; *y = 360; }\n    else &/' source/build/src/sdlayer.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
@@ -160,6 +162,8 @@ jobs:
           P=SDL/android-project
           L=$P/app/src/main/jniLibs/armeabi-v7a
           mkdir -p $L
+          J=$P/app/src/main/java/org/libsdl/app/SDLSurface.java
+          sed -i 's/getHolder().addCallback(this);/&\n        getHolder().setFixedSize(640, 360);/; s/event.getX(i) \/ mWidth/event.getX(i) \/ getWidth()/; s/event.getY(i) \/ mHeight/event.getY(i) \/ getHeight()/' $J
           cp sdlb/libSDL2.so $L/
           cp NBlood/nblood $L/libmain.so
           mkdir -p "$HOME/.android"
