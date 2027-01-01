@@ -25,7 +25,7 @@ jobs:
               *) a+=("\$x") ;;
             esac
           done
-          exec "$real" "\${a[@]}" -fPIC -mno-unaligned-access -funwind-tables -g -fsanitize=address -shared-libasan -fno-omit-frame-pointer -Wno-everything
+          exec "$real" "\${a[@]}" -fPIC -mno-unaligned-access -funwind-tables -Wno-everything
           FIM
             chmod +x "$n"
           done
@@ -128,6 +128,7 @@ jobs:
           sed -i -E 's/signal\(SIG[A-Z]+, *sighandler\);/;/' source/build/src/sdlayer.cpp
           sed -i 's/initopts.signal_options.unsafe_signal_handler = false;/initopts.signal_options = loguru::SignalOptions::none();/' source/build/src/baselayer.cpp
           sed -i '/due to alignment issues/{n;s/#if 1/#if 0/}' source/build/include/compat.h
+          sed -i -E 's/^( +)Init(Sound|Music)Device\(\);/\1;/' source/blood/src/sound.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
@@ -146,17 +147,8 @@ jobs:
           mkdir -p $L
           cp sdlb/libSDL2.so $L/
           cp NBlood/nblood $L/libmain.so
-          cp "$(./ndk-clang -print-resource-dir)/lib/linux/libclang_rt.asan-arm-android.so" $L/
-          W2=$P/app/src/main/resources/lib/armeabi-v7a
-          mkdir -p $W2
-          cat > $W2/wrap.sh <<'FIM'
-          #!/system/bin/sh
-          HERE="$(cd "$(dirname "$0")" && pwd)"
-          export ASAN_OPTIONS=log_to_syslog=false,allow_user_segv_handler=1,log_path=/sdcard/Android/data/com.eusim.blood/files/asan
-          export LD_PRELOAD="$HERE/libclang_rt.asan-arm-android.so"
-          exec "$@"
-          FIM
-          chmod +x $W2/wrap.sh
+          mkdir -p "$HOME/.android"
+          echo MIIEEgIBAzCCA7wGCSqGSIb3DQEHAaCCA60EggOpMIIDpTCCATwGCSqGSIb3DQEHAaCCAS0EggEpMIIBJTCCASEGCyqGSIb3DQEMCgECoIG9MIG6MGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBRLq1C5j43wpmM92yl9IyTmECG7NQICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEECWK4Yp+yfAqGBCpxngcxMEEUCMXQrq6LFkTrzED5vQd06FobhSPbcgkA67TgRSGbyYwT1KHCT4XcPzveTHvn2VTeBOHWO4T/qh7q9NNS2h/qNT6Fwll7j2zoKF2ZsC4eajiMVIwLQYJKoZIhvcNAQkUMSAeHgBhAG4AZAByAG8AaQBkAGQAZQBiAHUAZwBrAGUAeTAhBgkqhkiG9w0BCRUxFAQSVGltZSAxNzk4ODA1NDQ1ODcyMIICYQYJKoZIhvcNAQcGoIICUjCCAk4CAQAwggJHBgkqhkiG9w0BBwEwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFHK9tTu+mgONfNVaSt6wStTpRQY6AgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQwBoZmFb0iG8txdyCAKY2NICCAdCCKjuibchRS5MALULE5LPXHG9n1C3NisLAskWeF+Z6v7UJkXQgM+f3bcfYaC1teF/yX+TQOdvGOmSXq7B65ZcrKcbxlYDWkLJtmomeglVVnBhakFn1fg9YWcMe23Wu00V09UQDDVLv9lqHFmnkxXeCk+R3avw2ryEGNE0EQe2fq7XT3ztiDRl/UqhBaYT7knWj5X81RdU0riMfPRree/vXW8/UeHRrA8VXQXlbekaOh/3/SkVCtmtidTak6cZolh/Y0988bTnToCl2zVOAY7sgXBWYVX4rP5JUqZrty80XY/Cd7JgWLFmbQJ5Dbnh6G8YDCXr3aiON0hfwJNkX2baeaGLRHCw0sFmxeTsyL5H7/HyCAQSUo37gkDzmcjpo1wyIhcA+gtS0Xj9POw0IXG24NAzCHunfAcyz2KBs/I75y32n2NU4OmRRdZjUZ6hVF7eyRMq7eSSgb5/5Tje/Zx7kgVSVoXbPexV4xdqEBra2BzxB3vHfmvBd18rRPyY5DtDG6DDUF7nbttjxCxWohlEKMq2SWiuCp2DT6CXtOFm10WZOuTA9TLfk1BdplBBSF5NOlidEoEN5skEHtE398LYjwdP1UGM62N9Aw1pyUqIWcDBNMDEwDQYJYIZIAWUDBAIBBQAEIHmHCQeToeIvyru2ILeRl998P71dKZH3GqqckMW0uHUUBBQ0KX88qGHQPao51LaREBK4uCWtOQICJxA= | base64 -d > "$HOME/.android/debug.keystore"
           sed -i 's/android:name="SDLActivity"/android:name="SDLActivity" android:screenOrientation="sensorLandscape"/' $P/app/src/main/AndroidManifest.xml
           sed -i 's|<string name="app_name">[^<]*<|<string name="app_name">Blood<|' $P/app/src/main/res/values/strings.xml
           cat > $P/app/build.gradle <<'FIM'
@@ -172,7 +164,6 @@ jobs:
                   versionName '0.1'
               }
               lint { abortOnError false }
-              packagingOptions { jniLibs { useLegacyPackaging true } }
           }
           FIM
           cd $P
@@ -181,7 +172,6 @@ jobs:
           mkdir saida
           cp $P/app/build/outputs/apk/debug/*.apk saida/blood.apk
           cp NBlood/nblood.pk3 saida/
-          cp NBlood/nblood saida/libmain.so
 
       - uses: actions/upload-artifact@v4
         with:
