@@ -146,6 +146,7 @@ jobs:
           sed -i 's/SDL_WINDOW_RESIZABLE | borderless);/SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN | borderless);/' source/build/src/sdlayer.cpp
           sed -i 's/^static SDL_Surface \*sdl_surface.*/&\nextern "C" void toque_desenha(SDL_Surface *);/' source/build/src/sdlayer.cpp
           sed -i 's/if (videoCheckMode(x, y, c, fs, 0) < 0)/if (c == 8) { *x = 640; *y = 360; }\n    else &/' source/build/src/sdlayer.cpp
+          sed -i '/softsurface_initialize({ xdim, ydim },/{n;s/{ xres, yres }/{ xdim, ydim }/}' source/build/src/engine.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
