@@ -25,7 +25,7 @@ jobs:
               *) a+=("\$x") ;;
             esac
           done
-          exec "$real" "\${a[@]}" -fPIC -Wno-everything
+          exec "$real" "\${a[@]}" -fPIC -mno-unaligned-access -funwind-tables -Wno-everything
           FIM
             chmod +x "$n"
           done
@@ -69,10 +69,25 @@ jobs:
               }
               return _URC_NO_REASON;
           }
-          static void caiu(int sig)
+          #include <ucontext.h>
+          static void onde(const char *nome, uintptr_t pc)
           {
-              char t[32];
-              write(falha, t, snprintf(t, sizeof(t), "SINAL %d\n", sig));
+              Dl_info i;
+              char t[512];
+              if (!dladdr((void *)pc, &i)) return;
+              int n = snprintf(t, sizeof(t), "%s %s +0x%lx %s\n", nome, i.dli_fname,
+                               (unsigned long)(pc - (uintptr_t)i.dli_fbase), i.dli_sname ? i.dli_sname : "?");
+              write(falha, t, n < (int)sizeof(t) ? n : (int)sizeof(t) - 1);
+          }
+          static void caiu(int sig, siginfo_t *info, void *ctx)
+          {
+              char t[64];
+              write(falha, t, snprintf(t, sizeof(t), "SINAL %d codigo %d\n", sig, info->si_code));
+          #ifdef __arm__
+              ucontext_t *u = (ucontext_t *)ctx;
+              onde("PC", u->uc_mcontext.arm_pc);
+              onde("LR", u->uc_mcontext.arm_lr);
+          #endif
               _Unwind_Backtrace(passo, 0);
               _exit(1);
           }
@@ -87,8 +102,11 @@ jobs:
               falha = open("crash.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
               freopen("saida.txt", "w", stderr);
               setvbuf(stderr, 0, _IONBF, 0);
-              signal(SIGSEGV, caiu); signal(SIGABRT, caiu); signal(SIGBUS, caiu);
-              signal(SIGFPE, caiu); signal(SIGILL, caiu);
+              struct sigaction sa = {};
+              sa.sa_sigaction = caiu;
+              sa.sa_flags = SA_SIGINFO;
+              int sinais[] = { SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL };
+              for (int k = 0; k < 5; k++) sigaction(sinais[k], &sa, 0);
               g_argc = argc; g_argv = argv;
               int r = 0;
               SDL_Thread *th = SDL_CreateThreadWithStackSize(jogo, "blood", 16 * 1024 * 1024, 0);
@@ -107,6 +125,7 @@ jobs:
           sed -i 's/engineSetupLogging(argc, argv);/engineSetupLogging(argc, (char**)argv);/' source/build/src/sdlayer.cpp
           sed -i 's/\*stdout = \*fp;/;/; s/\*stderr = \*fp;/;/' source/build/src/baselayer.cpp
           sed -i '179s/#ifdef __linux__/#if 0/' source/audiolib/src/drivers.cpp
+          sed -i -E 's/signal\(SIG[A-Z]+, *sighandler\);/;/' source/build/src/sdlayer.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
