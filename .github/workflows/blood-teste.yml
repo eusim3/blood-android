@@ -96,6 +96,7 @@ jobs:
           static int jogo(void *) { return eduke32_android_main(g_argc, (char const **)g_argv); }
           extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
           {
+              SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
               const char *dir = SDL_AndroidGetExternalStoragePath();
               chdir(dir);
               setenv("HOME", dir, 1);
@@ -130,6 +131,7 @@ jobs:
           sed -i '/due to alignment issues/{n;s/#if 1/#if 0/}' source/build/include/compat.h
           sed -i 's/^#if defined __ANDROID__ || defined EDUKE32_IOS/#if defined EDUKE32_IOS/' source/build/include/compat.h
           sed -i 's/softsurface_blitBuffer((uint32_t\*) sdl_surface->pixels, sdl_surface->format->BitsPerPixel);/{ static SDL_Surface *t; vec2_t r = softsurface_getDestinationBufferResolution(); if (!t || t->w != r.x || t->h != r.y) { SDL_FreeSurface(t); t = SDL_CreateRGBSurfaceWithFormat(0, r.x, r.y, sdl_surface->format->BitsPerPixel, sdl_surface->format->format); } softsurface_blitBuffer((uint32_t*) t->pixels, t->format->BitsPerPixel); SDL_BlitScaled(t, 0, sdl_surface, 0); }/' source/build/src/sdlayer.cpp
+          sed -i 's/SDL_WINDOW_RESIZABLE | borderless);/SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN | borderless);/' source/build/src/sdlayer.cpp
           make -k -j4 blood PLATFORM=LINUX SUBPLATFORM= NOASM=1 USE_OPENGL=0 POLYMER=0 \
             HAVE_GTK2=0 HAVE_FLAC=0 HAVE_VORBIS=0 HAVE_XMP=0 USE_LIBVPX=0 \
             USE_MIMALLOC=0 STARTUP_WINDOW=0 LTO=0 \
