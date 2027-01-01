@@ -35,6 +35,7 @@ jobs:
 
       - name: Compilar SDL2
         run: |
+          sed -i 's/ANativeWindow_setBuffersGeometry(nw, 0, 0, format_wanted);/ANativeWindow_setBuffersGeometry(nw, 640, 360, format_wanted);/' SDL/src/video/SDL_egl.c
           cmake -S SDL -B sdlb -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=OFF
           cmake --build sdlb -j4
