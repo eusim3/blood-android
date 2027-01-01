@@ -35,7 +35,6 @@ jobs:
 
       - name: Compilar SDL2
         run: |
-          sed -i 's/ANativeWindow_setBuffersGeometry(nw, 0, 0, format_wanted);/ANativeWindow_setBuffersGeometry(nw, 640, 360, format_wanted);/' SDL/src/video/SDL_egl.c
           cmake -S SDL -B sdlb -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=OFF
           cmake --build sdlb -j4
@@ -164,8 +163,6 @@ jobs:
           P=SDL/android-project
           L=$P/app/src/main/jniLibs/armeabi-v7a
           mkdir -p $L
-          J=$P/app/src/main/java/org/libsdl/app/SDLSurface.java
-          sed -i 's/getHolder().addCallback(this);/&\n        getHolder().setFixedSize(640, 360);/; s/event.getX(i) \/ mWidth/event.getX(i) \/ getWidth()/; s/event.getY(i) \/ mHeight/event.getY(i) \/ getHeight()/' $J
           cp sdlb/libSDL2.so $L/
           cp NBlood/nblood $L/libmain.so
           mkdir -p "$HOME/.android"
