@@ -25,7 +25,7 @@ jobs:
               *) a+=("\$x") ;;
             esac
           done
-          exec "$real" "\${a[@]}" -fPIC -mno-unaligned-access -funwind-tables -Wno-everything
+          exec "$real" "\${a[@]}" -fPIC -mno-unaligned-access -funwind-tables -g -fsanitize=address -shared-libasan -fno-omit-frame-pointer -Wno-everything
           FIM
             chmod +x "$n"
           done
@@ -146,6 +146,17 @@ jobs:
           mkdir -p $L
           cp sdlb/libSDL2.so $L/
           cp NBlood/nblood $L/libmain.so
+          cp "$(./ndk-clang -print-resource-dir)/lib/linux/libclang_rt.asan-arm-android.so" $L/
+          W2=$P/app/src/main/resources/lib/armeabi-v7a
+          mkdir -p $W2
+          cat > $W2/wrap.sh <<'FIM'
+          #!/system/bin/sh
+          HERE="$(cd "$(dirname "$0")" && pwd)"
+          export ASAN_OPTIONS=log_to_syslog=false,allow_user_segv_handler=1,log_path=/sdcard/Android/data/com.eusim.blood/files/asan
+          export LD_PRELOAD="$HERE/libclang_rt.asan-arm-android.so"
+          exec "$@"
+          FIM
+          chmod +x $W2/wrap.sh
           sed -i 's/android:name="SDLActivity"/android:name="SDLActivity" android:screenOrientation="sensorLandscape"/' $P/app/src/main/AndroidManifest.xml
           sed -i 's|<string name="app_name">[^<]*<|<string name="app_name">Blood<|' $P/app/src/main/res/values/strings.xml
           cat > $P/app/build.gradle <<'FIM'
@@ -161,6 +172,7 @@ jobs:
                   versionName '0.1'
               }
               lint { abortOnError false }
+              packagingOptions { jniLibs { useLegacyPackaging true } }
           }
           FIM
           cd $P
@@ -169,6 +181,7 @@ jobs:
           mkdir saida
           cp $P/app/build/outputs/apk/debug/*.apk saida/blood.apk
           cp NBlood/nblood.pk3 saida/
+          cp NBlood/nblood saida/libmain.so
 
       - uses: actions/upload-artifact@v4
         with:
