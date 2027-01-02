@@ -52,6 +52,8 @@ jobs:
         run: |
           W="$PWD"
           A="-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release"
+          mkdir -p "$W/and/lib"
+          "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" rcs "$W/and/lib/libpthread.a"
           {
             cmake -S SDL -B sdl-a $A -DSDL_STATIC=OFF -DCMAKE_INSTALL_PREFIX="$W/and" &&
             cmake --build sdl-a -j4 --target install &&
@@ -59,7 +61,7 @@ jobs:
             cmake --build zm-a -j4 --target install &&
             cmake -S Raze -B raze-a $A -DIMPORT_EXECUTABLES="$W/raze-pc/ImportExecutables.cmake" \
               -DCMAKE_PREFIX_PATH="$W/and" -DCMAKE_FIND_ROOT_PATH="$W/and" \
-              -DCMAKE_C_FLAGS="-I$W/and/include" -DCMAKE_CXX_FLAGS="-I$W/and/include" -DHAVE_VULKAN=OFF -DHAVE_GLES2=ON -DNO_OPENAL=ON -DVPX_INCLUDE_DIR="$W/and/include" -DVPX_LIBRARIES="$W/and/lib/libvpx.a" &&
+              -DCMAKE_C_FLAGS="-I$W/and/include" -DCMAKE_CXX_FLAGS="-I$W/and/include" -DCMAKE_EXE_LINKER_FLAGS="-L$W/and/lib" -DHAVE_VULKAN=OFF -DHAVE_GLES2=ON -DNO_OPENAL=ON -DVPX_INCLUDE_DIR="$W/and/include" -DVPX_LIBRARIES="$W/and/lib/libvpx.a" &&
             cmake --build raze-a -j4 -- -k
           } > log.txt 2>&1 || true
           {
