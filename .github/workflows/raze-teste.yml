@@ -1,0 +1,48 @@
+name: Raze Android - teste
+on:
+  workflow_dispatch:
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Baixar codigo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libopenal-dev libvpx-dev libbz2-dev
+          git clone --depth 1 https://github.com/ZDoom/Raze.git
+          git clone --depth 1 https://github.com/ZDoom/ZMusic.git
+          git clone --depth 1 --branch release-2.30.11 https://github.com/libsdl-org/SDL.git
+
+      - name: Ferramentas do PC
+        run: |
+          cmake -S ZMusic -B zm-pc -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/pc"
+          cmake --build zm-pc -j4 --target install
+          cmake -S Raze -B raze-pc -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/pc"
+          cmake --build raze-pc -j4 --target zipdir re2c lemon
+
+      - name: Compilar para Android
+        run: |
+          W="$PWD"
+          A="-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=armeabi-v7a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release"
+          {
+            cmake -S SDL -B sdl-a $A -DSDL_STATIC=OFF -DCMAKE_INSTALL_PREFIX="$W/and" &&
+            cmake --build sdl-a -j4 --target install &&
+            cmake -S ZMusic -B zm-a $A -DCMAKE_INSTALL_PREFIX="$W/and" &&
+            cmake --build zm-a -j4 --target install &&
+            cmake -S Raze -B raze-a $A -DIMPORT_EXECUTABLES="$W/raze-pc/ImportExecutables.cmake" \
+              -DCMAKE_PREFIX_PATH="$W/and" -DCMAKE_FIND_ROOT_PATH="$W/and" \
+              -DHAVE_VULKAN=OFF -DHAVE_GLES2=ON -DNO_OPENAL=ON &&
+            cmake --build raze-a -j4 -- -k
+          } > log.txt 2>&1 || true
+          {
+            echo '### Erros encontrados'
+            echo '```'
+            grep -E "error:|CMake Error|undefined symbol|Could NOT|\*\*\*" -A1 log.txt | head -60
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-raze
+          path: log.txt
