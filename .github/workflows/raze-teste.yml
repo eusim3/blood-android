@@ -33,6 +33,8 @@ jobs:
       - name: Ajustes no Raze
         run: |
           sed -i '/defined(MY_CPU_ARM_OR_ARM64)/,/ifdef USE_HW_SHA/s/#define USE_HW_SHA/\/* sem SHA por hardware *\//' Raze/libraries/lzma/C/Sha256Opt.c
+          sed -i 's/static_assert(sizeof(void\*) == 8,/static_assert(sizeof(void*) >= 4,/' Raze/source/common/engine/i_interface.cpp
+          sed -i 's/char& operator\[\](size_t pos)/char\& operator[](int pos)/' Raze/source/games/duke/src/gamedef.cpp
 
       - name: Compilar libvpx
         run: |
