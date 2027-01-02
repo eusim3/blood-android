@@ -30,6 +30,10 @@ jobs:
           cmake -S Raze -B raze-pc -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/pc"
           cmake --build raze-pc -j4 --target zipdir re2c lemon
 
+      - name: Ajustes no Raze
+        run: |
+          sed -i '/defined(MY_CPU_ARM_OR_ARM64)/,/ifdef USE_HW_SHA/s/#define USE_HW_SHA/\/* sem SHA por hardware *\//' Raze/libraries/lzma/C/Sha256Opt.c
+
       - name: Compilar libvpx
         run: |
           B="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -53,7 +57,7 @@ jobs:
             cmake --build zm-a -j4 --target install &&
             cmake -S Raze -B raze-a $A -DIMPORT_EXECUTABLES="$W/raze-pc/ImportExecutables.cmake" \
               -DCMAKE_PREFIX_PATH="$W/and" -DCMAKE_FIND_ROOT_PATH="$W/and" \
-              -DHAVE_VULKAN=OFF -DHAVE_GLES2=ON -DNO_OPENAL=ON -DVPX_INCLUDE_DIR="$W/and/include" -DVPX_LIBRARIES="$W/and/lib/libvpx.a" &&
+              -DCMAKE_C_FLAGS="-I$W/and/include" -DCMAKE_CXX_FLAGS="-I$W/and/include" -DHAVE_VULKAN=OFF -DHAVE_GLES2=ON -DNO_OPENAL=ON -DVPX_INCLUDE_DIR="$W/and/include" -DVPX_LIBRARIES="$W/and/lib/libvpx.a" &&
             cmake --build raze-a -j4 -- -k
           } > log.txt 2>&1 || true
           {
