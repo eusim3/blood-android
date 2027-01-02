@@ -13,6 +13,15 @@ jobs:
           git clone --depth 1 https://github.com/ZDoom/ZMusic.git
           git clone --depth 1 --branch release-2.30.11 https://github.com/libsdl-org/SDL.git
 
+      - name: Tirar o FluidSynth
+        run: |
+          sed -i '/add_subdirectory(fluidsynth\/src)/d' ZMusic/thirdparty/CMakeLists.txt
+          sed -i '/target_link_libraries_hidden/s/ fluidsynth//' ZMusic/source/CMakeLists.txt
+          printf '%s\n' '#include <vector>' '#include <string>' '#include <stdexcept>' '#include "zmusic/zmusic_internal.h"' '#include "mididevice.h"' \
+            'void Fluid_SetupConfig(const char*, std::vector<std::string> &, bool) {}' \
+            'MIDIDevice *CreateFluidSynthMIDIDevice(int, const char *) { throw std::runtime_error("FluidSynth desligado"); }' \
+            > ZMusic/source/mididevices/music_fluidsynth_mididevice.cpp
+
       - name: Ferramentas do PC
         run: |
           cmake -S ZMusic -B zm-pc -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/pc"
